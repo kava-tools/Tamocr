@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kava — Tamil Document Translator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
+
+  :root {
+    --ink: #1a1410;
+    --parchment: #f7f3ed;
+    --gold: #b8860b;
+    --gold-light: #d4a843;
+    --red: #8b1a1a;
+    --border: #d4c9b8;
+    --shadow: rgba(26,20,16,0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #e8e2d9;
+    background-image: 
+      radial-gradient(ellipse at 20% 20%, rgba(184,134,11,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 80%, rgba(139,26,26,0.04) 0%, transparent 60%);
+    min-height: 100vh;
+    font-family: 'Source Serif 4', serif;
+    color: var(--ink);
+  }
+
+  header {
+    background: var(--ink);
+    padding: 18px 40px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 3px solid var(--gold);
+  }
+
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--gold);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .logo-inner {
+    width: 16px; height: 16px;
+    background: var(--ink);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    color: var(--parchment);
+    letter-spacing: 0.04em;
+  }
+
+  header span {
+    color: var(--gold);
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-left: auto;
+    font-family: 'Source Serif 4', serif;
+    font-weight: 300;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  .upload-zone {
+    background: var(--parchment);
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+    padding: 60px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--gold);
+    background: #faf7f2;
+  }
+
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+
+  .upload-icon {
+    width: 56px; height: 56px;
+    margin: 0 auto 20px;
+    background: var(--ink);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .upload-icon svg { color: var(--gold); }
+
+  .upload-zone h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .upload-zone p {
+    color: #6b5d4f;
+    font-size: 15px;
+    font-style: italic;
+  }
+
+  .api-row {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    align-items: center;
+  }
+
+  .api-row label {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b5d4f;
+    white-space: nowrap;
+    font-weight: 400;
+  }
+
+
+  .api-row input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--parchment);
+    font-family: 'Source Serif 4', serif;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .api-row input:focus { border-color: var(--gold); }
+
+  /* Page controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 28px 0 20px;
+    flex-wrap: wrap;
+  }
+
+  .file-badge {
+    background: var(--ink);
+    color: var(--parchment);
+    padding: 6px 14px;
+    border-radius: 2px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .file-badge .pages { color: var(--gold); }
+
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 2px;
+    font-family: 'Playfair Display', serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.18s;
+    letter-spacing: 0.04em;
+  }
+
+  .btn-primary {
+    background: var(--ink);
+    color: var(--parchment);
+    border: 1px solid var(--ink);
+  }
+
+  .btn-primary:hover { background: #2d2520; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--border);
+  }
+
+  .btn-outline:hover { border-color: var(--ink); }
+
+  .btn-gold {
+    background: var(--gold);
+    color: var(--parchment);
+    border: 1px solid var(--gold);
+    font-weight: 600;
+  }
+
+  .btn-gold:hover { background: #a0760a; }
+  .btn-gold:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .page-select {
+    display: flex; align-items: center; gap: 8px; margin-left: auto;
+  }
+
+  .page-select label { font-size: 13px; color: #6b5d4f; }
+
+  .page-select input[type=number] {
+    width: 60px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    background: var(--parchment);
+    font-family: 'Source Serif 4', serif;
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+  }
+
+  /* Split view */
+  .split-view {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 8px;
+  }
+
+  @media (max-width: 768px) {
+    .split-view { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--parchment);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+
+  .panel-header {
+    background: var(--ink);
+    color: var(--parchment);
+    padding: 10px 18px;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .panel-header .tag {
+    background: var(--gold);
+    color: var(--ink);
+    padding: 2px 8px;
+    border-radius: 2px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .panel-body {
+    padding: 24px;
+    min-height: 320px;
+    max-height: 600px;
+    overflow-y: auto;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+
+  .panel-body canvas {
+    max-width: 100%;
+    border: 1px solid var(--border);
+  }
+
+  .panel-body.tamil {
+    font-size: 16px;
+    line-height: 2;
+    direction: ltr;
+  }
+
+  .translation-text {
+    font-size: 15px;
+    line-height: 1.9;
+    color: var(--ink);
+  }
+
+  .translation-text .page-header {
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Progress */
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin: 16px 0;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    transition: width 0.3s ease;
+  }
+
+  .status-msg {
+    font-size: 13px;
+    color: #6b5d4f;
+    font-style: italic;
+    margin: 8px 0;
+    min-height: 20px;
+  }
+
+  .error-msg {
+    color: var(--red);
+    font-size: 14px;
+    padding: 12px 16px;
+    background: #fdf0f0;
+    border: 1px solid #e8c0c0;
+    border-radius: 3px;
+    margin: 12px 0;
+  }
+
+  /* All pages mode */
+  .all-pages-results {
+    margin-top: 24px;
+  }
+
+  .page-block {
+    background: var(--parchment);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px var(--shadow);
+  }
+
+  .page-block-header {
+    background: #f0ebe3;
+    padding: 10px 18px;
+    font-family: 'Playfair Display', serif;
+    font-size: 13px;
+    color: var(--gold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .page-block-body {
+    padding: 20px 24px;
+    font-size: 15px;
+    line-height: 1.9;
+    color: var(--ink);
+    white-space: pre-wrap;
+  }
+
+  .page-block-body.pending {
+    color: #999;
+    font-style: italic;
+  }
+
+  .copy-btn {
+    font-size: 11px;
+    padding: 3px 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    cursor: pointer;
+    color: #6b5d4f;
+    font-family: 'Source Serif 4', serif;
+    transition: all 0.15s;
+  }
+  .copy-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  .export-bar {
+    display: flex; gap: 12px; align-items: center;
+    padding: 16px 0;
+    border-top: 1px solid var(--border);
+    margin-top: 24px;
+  }
+
+  .export-bar span {
+    font-size: 13px; color: #6b5d4f; margin-right: auto;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid var(--border);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #9a8878;
+    font-style: italic;
+    font-size: 15px;
+  }
+
+  .page-nav {
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .page-nav button {
+    width: 32px; height: 32px;
+    border: 1px solid var(--border);
+    background: var(--parchment);
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    color: var(--ink);
+  }
+
+  .page-nav button:hover:not(:disabled) { border-color: var(--gold); }
+  .page-nav button:disabled { opacity: 0.3; cursor: not-allowed; }
+  .page-nav span { font-size: 13px; color: #6b5d4f; min-width: 80px; text-align: center; }
+
+  .mode-toggle {
+    display: flex; gap: 0;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .mode-toggle button {
+    padding: 8px 16px;
+    border: none;
+    background: var(--parchment);
+    font-family: 'Source Serif 4', serif;
+    font-size: 13px;
+    cursor: pointer;
+    color: #6b5d4f;
+    transition: all 0.15s;
+  }
+
+  .mode-toggle button.active {
+    background: var(--ink);
+    color: var(--parchment);
+  }
+
+  .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark"><div class="logo-inner"></div></div>
+  <h1>Kava — Tamil Document Translator</h1>
+  <span>Second Appeals · Legal Documents</span>
+</header>
+
+<div class="container">
+
+  <!-- API Key -->
+  <div class="api-row" style="margin-bottom:20px;margin-top:8px;">
+    <label>Gemini API Key</label>
+    <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off" />
+  </div>
+
+  <!-- Upload -->
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept=".pdf" />
+    <div class="upload-icon">
+      <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14,2 14,8 20,8"/>
+        <line x1="12" y1="18" x2="12" y2="12"/>
+        <line x1="9" y1="15" x2="15" y2="15"/>
+      </svg>
+    </div>
+    <h2>Upload Tamil Document</h2>
+    <p>Drop a scanned PDF here, or click to browse</p>
+  </div>
+
+  <!-- Controls (hidden until file loaded) -->
+  <div id="mainControls" style="display:none;">
+
+    <div class="controls">
+      <div class="file-badge">
+        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        </svg>
+        <span id="fileName">document.pdf</span>
+        <span class="pages" id="pageCount"></span>
+      </div>
+
+      <div class="mode-toggle">
+        <button class="active" id="modeSingle" onclick="setMode('single')">Single Page</button>
+        <button id="modeAll" onclick="setMode('all')">All Pages</button>
+      </div>
+
+      <button class="btn btn-outline" onclick="resetTool()">✕ Clear</button>
+    </div>
+
+    <!-- Single page mode -->
+    <div id="singleMode">
+      <div class="controls" style="margin-top:0;">
+        <div class="page-nav">
+          <button id="prevBtn" onclick="changePage(-1)" disabled>‹</button>
+          <span id="pageIndicator">Page 1 of 1</span>
+          <button id="nextBtn" onclick="changePage(1)" disabled>›</button>
+        </div>
+        <button class="btn btn-gold" id="translateBtn" onclick="translateCurrentPage()">
+          Translate This Page
+        </button>
+        <div class="page-select">
+          <label>Go to page</label>
+          <input type="number" id="gotoPage" min="1" value="1" onchange="gotoPage(this.value)" />
+        </div>
+      </div>
+
+      <div class="status-msg" id="singleStatus"></div>
+      <div class="progress-bar" id="singleProgress" style="display:none;">
+        <div class="progress-fill" id="singleProgressFill" style="width:0%"></div>
+      </div>
+      <div id="singleError" class="error-msg" style="display:none;"></div>
+
+      <div class="split-view">
+        <div class="panel">
+          <div class="panel-header">
+            Original — Tamil
+            <span class="tag">Scanned</span>
+          </div>
+          <div class="panel-body scrollbar-thin" id="pageCanvas">
+            <div class="empty-state">Page will appear here</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            Translation — English
+            <span class="tag" id="translationTag">Verbatim</span>
+          </div>
+          <div class="panel-body translation-text scrollbar-thin" id="translationOutput">
+            <div class="empty-state">Translation will appear here after clicking "Translate This Page"</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All pages mode -->
+    <div id="allMode" style="display:none;">
+      <div class="controls" style="margin-top:0;">
+        <button class="btn btn-gold" id="translateAllBtn" onclick="translateAllPages()">
+          Translate All Pages
+        </button>
+        <span class="status-msg" id="allStatus" style="margin:0;"></span>
+      </div>
+
+      <div class="progress-bar" id="allProgress" style="display:none;">
+        <div class="progress-fill" id="allProgressFill" style="width:0%"></div>
+      </div>
+      <div id="allError" class="error-msg" style="display:none;"></div>
+
+      <div class="all-pages-results" id="allResults"></div>
+
+      <div class="export-bar" id="exportBar" style="display:none;">
+        <span id="exportStatus"></span>
+        <button class="btn btn-outline" onclick="exportText()">Export as .txt</button>
+        <button class="btn btn-primary" onclick="exportDocx()">Export as .docx (plain)</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let pdfDoc = null;
+let currentPage = 1;
+let totalPages = 0;
+let pageImages = {}; // cache base64 images per page
+let translations = {}; // cache translations per page
+let mode = 'single';
+let isTranslating = false;
+
+// ── File load ──────────────────────────────────────────────────────────────
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await loadPDF(file);
+});
+
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drag-over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+zone.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  zone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type === 'application/pdf') await loadPDF(file);
+});
+
+async function loadPDF(file) {
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    totalPages = pdfDoc.numPages;
+    currentPage = 1;
+    pageImages = {};
+    translations = {};
+
+    document.getElementById('fileName').textContent = file.name;
+    document.getElementById('pageCount').textContent = `${totalPages} pages`;
+    document.getElementById('gotoPage').max = totalPages;
+    document.getElementById('uploadZone').style.display = 'none';
+    document.getElementById('mainControls').style.display = 'block';
+
+    updatePageNav();
+    await renderPage(currentPage);
+    showTranslationCache();
+  } catch (err) {
+    alert('Failed to load PDF: ' + err.message);
+  }
+}
+
+// ── PDF rendering ──────────────────────────────────────────────────────────
+
+async function renderPage(pageNum) {
+  const page = await pdfDoc.getPage(pageNum);
+  const viewport = page.getViewport({ scale: 2.0 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  const ctx = canvas.getContext('2d');
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  // Cache as base64
+  pageImages[pageNum] = canvas.toDataURL('image/jpeg', 0.92);
+
+  const container = document.getElementById('pageCanvas');
+  container.innerHTML = '';
+  canvas.style.maxWidth = '100%';
+  container.appendChild(canvas);
+
+  document.getElementById('pageIndicator').textContent = `Page ${pageNum} of ${totalPages}`;
+  document.getElementById('gotoPage').value = pageNum;
+  updatePageNav();
+  showTranslationCache();
+}
+
+function updatePageNav() {
+  document.getElementById('prevBtn').disabled = currentPage <= 1;
+  document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+}
+
+async function changePage(delta) {
+  const next = currentPage + delta;
+  if (next < 1 || next > totalPages) return;
+  currentPage = next;
+  await renderPage(currentPage);
+}
+
+async function gotoPage(val) {
+  const n = parseInt(val);
+  if (n >= 1 && n <= totalPages) {
+    currentPage = n;
+    await renderPage(currentPage);
+  }
+}
+
+function showTranslationCache() {
+  const out = document.getElementById('translationOutput');
+  if (translations[currentPage]) {
+    out.innerHTML = `<div class="page-header">Page ${currentPage} — Verbatim Translation</div>${escHtml(translations[currentPage])}`;
+  } else {
+    out.innerHTML = '<div class="empty-state">Translation will appear here after clicking "Translate This Page"</div>';
+  }
+}
+
+// ── Mode toggle ────────────────────────────────────────────────────────────
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('singleMode').style.display = m === 'single' ? 'block' : 'none';
+  document.getElementById('allMode').style.display = m === 'all' ? 'block' : 'none';
+  document.getElementById('modeSingle').classList.toggle('active', m === 'single');
+  document.getElementById('modeAll').classList.toggle('active', m === 'all');
+}
+
+// ── Translation ────────────────────────────────────────────────────────────
+
+async function getPageBase64(pageNum) {
+  if (pageImages[pageNum]) return pageImages[pageNum];
+  const page = await pdfDoc.getPage(pageNum);
+  const viewport = page.getViewport({ scale: 2.0 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  pageImages[pageNum] = canvas.toDataURL('image/jpeg', 0.92);
+  return pageImages[pageNum];
+}
+
+async function callClaudeOCR(base64Image, pageNum) {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) throw new Error('Please enter your Gemini API key above.');
+
+  const base64Data = base64Image.replace(/^data:image\/\w+;base64,/, '');
+
+  const prompt = `This is page ${pageNum} of a Tamil legal document (second appeal / court record from Tamil Nadu).
+
+Your task: Provide a complete, verbatim English translation of ALL text visible on this page.
+
+Instructions:
+- Translate every word — do not summarise or skip any content
+- Preserve the original structure: paragraph breaks, numbered points, headings
+- For legal terms, names of people, places, case numbers — keep them as-is or transliterate where appropriate
+- If a word is unclear due to scan quality, write [unclear] in brackets
+- If text is in English already, reproduce it exactly
+- Begin directly with the translation — no preamble
+- End with a line: --- End of Page ${pageNum} ---`;
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { inline_data: { mime_type: 'image/jpeg', data: base64Data } },
+            { text: prompt }
+          ]
+        }],
+        generationConfig: { maxOutputTokens: 4096, temperature: 0.1 }
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({}));
+    throw new Error(err.error?.message || `API error ${response.status}`);
+  }
+
+  const data = await response.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+}
+
+async function translateCurrentPage() {
+  if (isTranslating) return;
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showError('singleError', 'Please enter your Anthropic API key.'); return; }
+
+  isTranslating = true;
+  document.getElementById('translateBtn').disabled = true;
+  setStatus('singleStatus', `<span class="spinner"></span>Translating page ${currentPage}…`);
+  showProgress('singleProgress', 'singleProgressFill', 30);
+  clearError('singleError');
+
+  const out = document.getElementById('translationOutput');
+  out.innerHTML = '<div class="empty-state"><span class="spinner"></span> Translating…</div>';
+
+  try {
+    const img = await getPageBase64(currentPage);
+    showProgress('singleProgress', 'singleProgressFill', 60);
+    const text = await callClaudeOCR(img, currentPage);
+    showProgress('singleProgress', 'singleProgressFill', 100);
+    translations[currentPage] = text;
+    out.innerHTML = `<div class="page-header">Page ${currentPage} — Verbatim Translation</div>${escHtml(text)}`;
+    setStatus('singleStatus', `✓ Page ${currentPage} translated`);
+  } catch (err) {
+    showError('singleError', err.message);
+    out.innerHTML = '<div class="empty-state">Translation failed — see error above</div>';
+    setStatus('singleStatus', '');
+  } finally {
+    isTranslating = false;
+    document.getElementById('translateBtn').disabled = false;
+    setTimeout(() => hideProgress('singleProgress'), 800);
+  }
+}
+
+async function translateAllPages() {
+  if (isTranslating) return;
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { showError('allError', 'Please enter your Anthropic API key.'); return; }
+
+  isTranslating = true;
+  document.getElementById('translateAllBtn').disabled = true;
+  clearError('allError');
+  document.getElementById('exportBar').style.display = 'none';
+
+  // Build page blocks
+  const resultsEl = document.getElementById('allResults');
+  resultsEl.innerHTML = '';
+  for (let i = 1; i <= totalPages; i++) {
+    resultsEl.innerHTML += `
+      <div class="page-block" id="block-${i}">
+        <div class="page-block-header">
+          Page ${i} of ${totalPages}
+          <button class="copy-btn" onclick="copyPage(${i})" id="copy-${i}" style="display:none;">Copy</button>
+        </div>
+        <div class="page-block-body pending" id="body-${i}">Queued…</div>
+      </div>`;
+  }
+
+  let done = 0;
+  for (let i = 1; i <= totalPages; i++) {
+    const bodyEl = document.getElementById(`body-${i}`);
+    bodyEl.classList.remove('pending');
+    bodyEl.innerHTML = '<span class="spinner"></span> Translating…';
+    setStatus('allStatus', `Translating page ${i} of ${totalPages}…`);
+    showProgress('allProgress', 'allProgressFill', Math.round((i - 1) / totalPages * 100));
+
+    try {
+      const img = await getPageBase64(i);
+      const text = await callClaudeOCR(img, i);
+      translations[i] = text;
+      bodyEl.textContent = text;
+      document.getElementById(`copy-${i}`).style.display = 'inline-block';
+    } catch (err) {
+      bodyEl.innerHTML = `<span style="color:var(--red);">Error: ${escHtml(err.message)}</span>`;
+    }
+    done++;
+    showProgress('allProgress', 'allProgressFill', Math.round(done / totalPages * 100));
+  }
+
+  setStatus('allStatus', `✓ All ${totalPages} pages translated`);
+  showProgress('allProgress', 'allProgressFill', 100);
+  setTimeout(() => hideProgress('allProgress'), 1000);
+
+  const translatedCount = Object.keys(translations).length;
+  document.getElementById('exportStatus').textContent = `${translatedCount} of ${totalPages} pages translated`;
+  document.getElementById('exportBar').style.display = 'flex';
+
+  isTranslating = false;
+  document.getElementById('translateAllBtn').disabled = false;
+}
+
+// ── Export ─────────────────────────────────────────────────────────────────
+
+function exportText() {
+  let out = '';
+  for (let i = 1; i <= totalPages; i++) {
+    out += `\n\n═══════════════════════════════════\nPAGE ${i}\n═══════════════════════════════════\n\n`;
+    out += translations[i] || '[Not translated]';
+  }
+  const blob = new Blob([out.trim()], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'translation.txt';
+  a.click();
+}
+
+function exportDocx() {
+  // Plain HTML export that Word can open
+  let html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<style>
+  body { font-family: Georgia, serif; font-size: 12pt; line-height: 1.8; margin: 2cm; }
+  h2 { font-size: 11pt; color: #888; border-bottom: 1px solid #ccc; padding-bottom: 4px; margin: 32px 0 12px; }
+  p { margin: 0 0 10px; }
+</style></head><body>`;
+  for (let i = 1; i <= totalPages; i++) {
+    html += `<h2>Page ${i}</h2>\n<p>${(translations[i] || '[Not translated]').replace(/\n/g, '</p><p>')}</p>\n`;
+  }
+  html += '</body></html>';
+  const blob = new Blob([html], { type: 'application/msword' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'translation.doc';
+  a.click();
+}
+
+function copyPage(pageNum) {
+  if (translations[pageNum]) {
+    navigator.clipboard.writeText(translations[pageNum]);
+    const btn = document.getElementById(`copy-${pageNum}`);
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  }
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function resetTool() {
+  pdfDoc = null; currentPage = 1; totalPages = 0;
+  pageImages = {}; translations = {};
+  document.getElementById('uploadZone').style.display = 'block';
+  document.getElementById('mainControls').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+  document.getElementById('allResults').innerHTML = '';
+}
+
+function setStatus(id, msg) { document.getElementById(id).innerHTML = msg; }
+function showError(id, msg) { const el = document.getElementById(id); el.textContent = msg; el.style.display = 'block'; }
+function clearError(id) { const el = document.getElementById(id); el.style.display = 'none'; }
+function showProgress(barId, fillId, pct) {
+  document.getElementById(barId).style.display = 'block';
+  document.getElementById(fillId).style.width = pct + '%';
+}
+function hideProgress(barId) { document.getElementById(barId).style.display = 'none'; }
+function escHtml(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+</script>
+</body>
+</html>
